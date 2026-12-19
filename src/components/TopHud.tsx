@@ -1,4 +1,12 @@
-import { Clock, Heart, Lightbulb, Menu, Trophy } from 'lucide-react';
+import {
+  Clock,
+  Heart,
+  Lightbulb,
+  Menu,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type { GameMode, PlayerState } from '../engine/types';
 
 export interface TopHudProps {
@@ -9,6 +17,8 @@ export interface TopHudProps {
   activePlayerIndex: number;
   elapsedSeconds: number;
   hintsRemaining: number;
+  muted: boolean;
+  onToggleMute: () => void;
   onUseHint: () => void;
   onOpenMenu: () => void;
 }
@@ -27,8 +37,8 @@ function HeartRow({ lives, maxLives = 3 }: { lives: number; maxLives?: number })
           key={i}
           className={`h-4 w-4 transition-transform duration-200 ${
             i < lives
-              ? 'fill-rose-500 text-rose-600 drop-shadow-sm scale-100'
-              : 'fill-stone-700/40 text-stone-600/50 scale-90'
+              ? 'scale-100 fill-rose-500 text-rose-600 drop-shadow-sm'
+              : 'scale-90 fill-stone-700/40 text-stone-600/50'
           }`}
         />
       ))}
@@ -44,6 +54,8 @@ export function TopHud({
   activePlayerIndex,
   elapsedSeconds,
   hintsRemaining,
+  muted,
+  onToggleMute,
   onUseHint,
   onOpenMenu,
 }: TopHudProps) {
@@ -51,22 +63,42 @@ export function TopHud({
     <header className="w-full space-y-2.5">
       {/* Top Action Row */}
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onOpenMenu}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border-b-4 border-amber-800 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow-md transition active:translate-y-0.5 active:border-b-2"
-          aria-label="開啟關卡與模式選單"
-          title="關卡與模式"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border-b-4 border-amber-800 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow-md transition hover:brightness-105 active:translate-y-0.5 active:border-b-2"
+            aria-label="開啟關卡與模式選單"
+            title="關卡與模式"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleMute}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border-b-4 shadow-md transition hover:brightness-105 active:translate-y-0.5 active:border-b-2 ${
+              muted
+                ? 'border-stone-700 bg-gradient-to-b from-stone-400 to-stone-500 text-stone-900'
+                : 'border-emerald-800 bg-gradient-to-b from-emerald-300 to-emerald-500 text-emerald-950'
+            }`}
+            aria-label={muted ? '開啟背景音樂與音效' : '靜音'}
+            title={muted ? '開啟音樂' : '關閉音樂'}
+          >
+            {muted ? (
+              <VolumeX className="h-5 w-5" />
+            ) : (
+              <Volume2 className="h-5 w-5" />
+            )}
+          </button>
+        </div>
 
         {/* Level Ribbon */}
-        <div className="flex flex-col items-center rounded-2xl border-2 border-amber-300/90 bg-gradient-to-b from-amber-600 via-amber-700 to-amber-800 px-4 py-1 text-center shadow-lg">
+        <div className="flex flex-col items-center rounded-2xl border-2 border-amber-300/95 bg-gradient-to-b from-amber-600 via-amber-700 to-amber-900 px-3.5 py-1 text-center shadow-lg">
           <span className="text-[11px] font-bold tracking-widest text-amber-200 uppercase">
             Level {levelId}
           </span>
-          <span className="max-w-[180px] truncate text-sm font-extrabold text-amber-50">
+          <span className="max-w-[145px] truncate text-sm font-extrabold text-amber-50">
             {levelTitle}
           </span>
         </div>
@@ -90,10 +122,10 @@ export function TopHud({
 
       {/* Lives / Score / Timer Bar */}
       {mode === 'single' ? (
-        <div className="flex items-center justify-between rounded-2xl border border-teal-200/30 bg-teal-950/60 px-3.5 py-2 text-amber-50 backdrop-blur-sm">
+        <div className="flex items-center justify-between rounded-2xl border border-amber-200/40 bg-stone-950/60 px-3.5 py-2 text-amber-50 shadow-md backdrop-blur-md">
           <HeartRow lives={players[0]?.lives ?? 0} />
 
-          <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-100">
+          <div className="flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-100">
             <Clock className="h-3.5 w-3.5 text-amber-300" />
             <span>{formatTime(elapsedSeconds)}</span>
           </div>
@@ -111,10 +143,10 @@ export function TopHud({
               return (
                 <div
                   key={idx}
-                  className={`flex flex-col gap-1 rounded-2xl border-2 px-3 py-1.5 transition-all ${
+                  className={`flex flex-col gap-1 rounded-2xl border-2 px-3 py-1.5 backdrop-blur-md transition-all ${
                     isActive
                       ? 'border-amber-300 bg-teal-900/90 shadow-[0_0_14px_rgba(252,211,77,0.45)]'
-                      : 'border-teal-200/20 bg-teal-950/55 opacity-75'
+                      : 'border-amber-100/20 bg-stone-950/55 opacity-75'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -140,7 +172,7 @@ export function TopHud({
             })}
           </div>
           <div className="flex justify-center">
-            <div className="flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-0.5 font-mono text-xs font-semibold text-amber-100">
+            <div className="flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-0.5 font-mono text-xs font-semibold text-amber-100 backdrop-blur-sm">
               <Clock className="h-3.5 w-3.5 text-amber-300" />
               <span>{formatTime(elapsedSeconds)}</span>
             </div>

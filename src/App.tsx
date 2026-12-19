@@ -1,12 +1,20 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Award, RotateCcw, Trophy, Volume2 } from 'lucide-react';
-import { CrosswordBoard } from './components/CrosswordBoard';
+import { soundEngine } from './audio/soundEngine';
+import {
+  CrosswordBoard,
+  type CelebrationBurst,
+} from './components/CrosswordBoard';
 import { LetterTray } from './components/LetterTray';
 import { ModeSelectModal } from './components/ModeSelectModal';
 import { TopHud } from './components/TopHud';
 import { WordLearnToast, speakEnglishWord } from './components/WordLearnToast';
 import { getLevelById, LEVELS } from './data/levels';
-import { createInitialGameState, gameReducer } from './engine/gameReducer';
+import {
+  createInitialGameState,
+  gameReducer,
+  POINTS_PER_WORD_BONUS,
+} from './engine/gameReducer';
 import type { GameMode } from './engine/types';
 
 export default function App() {
@@ -14,6 +22,87 @@ export default function App() {
     createInitialGameState(level),
   );
   const [menuOpen, setMenuOpen] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationBurst>({
+    key: 0,
+    bonusPoints: 0,
+  });
+
+  // Track previous values to fire audio & star-burst rewards cleanly
+  const prevRef = useRef({
+    levelId: state.level.id,
+    completedCount: state.completedWordIds.length,
+    errorSeq: state.lastError?.seq ?? 0,
+    status: state.status,
+    totalLocked: state.grid
+      .flat()
+      .filter((c) => c.kind === 'blank' && c.locked).length,
+  });
+
+  useEffect(() => {
+    const prev = prevRef.current;
+    const totalLocked = state.grid
+      .flat()
+      .filter((c) => c.kind === 'blank' && c.locked).length;
+    const errorSeq = state.lastError?.seq ?? 0;
+
+    if (prev.levelId !== state.level.id || (prev.status !== 'playing' && state.status === 'playing')) {
+      prevRef.current = {
+        levelId: state.level.id,
+        completedCount: state.completedWordIds.length,
+        errorSeq,
+        status: state.status,
+        totalLocked,
+      };
+      return;
+    }
+
+    const newlyCompletedCount = state.completedWordIds.length - prev.completedCount;
+
+    if (prev.status === 'playing' && state.status === 'won') {
+      soundEngine.playLevelWin();
+      if (newlyCompletedCount > 0) {
+        setCelebration((c) => ({
+          key: c.key + 1,
+          bonusPoints: newlyCompletedCount * POINTS_PER_WORD_BONUS,
+          wordText: state.lastLearnedWord?.word,
+        }));
+      }
+    } else if (newlyCompletedCount > 0) {
+      soundEngine.playWordComplete();
+      setCelebration((c) => ({
+        key: c.key + 1,
+        bonusPoints: newlyCompletedCount * POINTS_PER_WORD_BONUS,
+        wordText: state.lastLearnedWord?.word,
+      }));
+    } else if (totalLocked > prev.totalLocked) {
+      soundEngine.playCorrect();
+    } else if (errorSeq > prev.errorSeq) {
+      soundEngine.playWrong();
+    }
+
+    prevRef.current = {
+      levelId: state.level.id,
+      completedCount: state.completedWordIds.length,
+      errorSeq,
+      status: state.status,
+      totalLocked,
+    };
+  }, [
+    state.level.id,
+    state.completedWordIds.length,
+    state.lastError?.seq,
+    state.status,
+    state.grid,
+    state.lastLearnedWord?.word,
+  ]);
+
+  // Cleanup BGM on unmount
+  useEffect(() => {
+    return () => {
+      soundEngine.stopBgm();
+    };
+  }, []);
 
   // 1-second timer while playing and menu is closed
   useEffect(() => {
@@ -42,6 +131,7 @@ export default function App() {
         (tile) => !tile.used && tile.letter === key,
       );
       if (matchingTile) {
+        soundEngine.unlockAndStartBgm();
         dispatch({ type: 'PLACE_TILE', tileId: matchingTile.id });
       }
     };
@@ -49,24 +139,48 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [state.status, state.tray, menuOpen]);
 
+  const handleToggleMute = () => {
+    const nextMuted = soundEngine.toggleMute();
+    setMuted(nextMuted);
+    if (!nextMuted) {
+      soundEngine.unlockAndStartBgm();
+    }
+  };
+
   const handleStartLevel = (
     levelId: number,
     mode: GameMode,
     playerNames: [string] | [string, string],
   ) => {
+    soundEngine.unlockAndStartBgm();
     const level = getLevelById(levelId) ?? LEVELS[0];
+    setCelebration({ key: 0, bonusPoints: 0 });
     dispatch({ type: 'START_LEVEL', level, mode, playerNames });
     setMenuOpen(false);
   };
 
   const handleNextLevel = () => {
+    soundEngine.unlockAndStartBgm();
     const currentIdx = LEVELS.findIndex((l) => l.id === state.level.id);
     const nextLevel = LEVELS[(currentIdx + 1) % LEVELS.length];
+    setCelebration({ key: 0, bonusPoints: 0 });
     dispatch({ type: 'START_LEVEL', level: nextLevel });
   };
 
   const handleReplay = () => {
+    soundEngine.unlockAndStartBgm();
+    setCelebration({ key: 0, bonusPoints: 0 });
     dispatch({ type: 'START_LEVEL', level: state.level });
+  };
+
+  const handlePickTile = (tileId: string) => {
+    soundEngine.unlockAndStartBgm();
+    dispatch({ type: 'PLACE_TILE', tileId });
+  };
+
+  const handleUseHint = () => {
+    soundEngine.unlockAndStartBgm();
+    dispatch({ type: 'USE_HINT' });
   };
 
   const isGameOver = state.status !== 'playing';
@@ -79,8 +193,17 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#0b3b36] via-[#0f514a] to-[#1a2e2b] px-3 py-4 text-amber-50 sm:py-6">
-      <main className="mx-auto flex w-full max-w-md flex-col items-center gap-3.5">
+    <div
+      className="relative min-h-screen bg-gradient-to-b from-[#0b3b36] via-[#0f514a] to-[#1a2e2b] bg-cover bg-fixed bg-center px-3 py-4 text-amber-50 sm:py-6"
+      style={{ backgroundImage: "url('/assets/stage-bg.jpg')" }}
+    >
+      {/* Subtle warm atmospheric scrim so the board & HUD pop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-b from-stone-950/35 via-teal-950/20 to-stone-950/45"
+      />
+
+      <main className="relative z-10 mx-auto flex w-full max-w-md flex-col items-center gap-3.5">
         <TopHud
           levelId={state.level.id}
           levelTitle={state.level.title}
@@ -89,7 +212,9 @@ export default function App() {
           activePlayerIndex={state.activePlayerIndex}
           elapsedSeconds={state.elapsedSeconds}
           hintsRemaining={state.hintsRemaining}
-          onUseHint={() => dispatch({ type: 'USE_HINT' })}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onUseHint={handleUseHint}
           onOpenMenu={() => setMenuOpen(true)}
         />
 
@@ -98,7 +223,11 @@ export default function App() {
           selectedCell={state.selectedCell}
           completedWordIds={state.completedWordIds}
           lastError={state.lastError}
-          onSelectCell={(coord) => dispatch({ type: 'SELECT_CELL', coord })}
+          celebration={celebration}
+          onSelectCell={(coord) => {
+            soundEngine.unlockAndStartBgm();
+            dispatch({ type: 'SELECT_CELL', coord });
+          }}
         />
 
         <WordLearnToast
@@ -109,7 +238,7 @@ export default function App() {
         <LetterTray
           tray={state.tray}
           disabled={isGameOver}
-          onPickTile={(tileId) => dispatch({ type: 'PLACE_TILE', tileId })}
+          onPickTile={handlePickTile}
         />
       </main>
 
@@ -121,7 +250,11 @@ export default function App() {
         currentPlayerNames={state.players.map((p) => p.name)}
         levels={LEVELS}
         onStart={handleStartLevel}
-        onClose={state.elapsedSeconds > 0 || state.completedWordIds.length > 0 ? () => setMenuOpen(false) : undefined}
+        onClose={
+          state.elapsedSeconds > 0 || state.completedWordIds.length > 0
+            ? () => setMenuOpen(false)
+            : undefined
+        }
       />
 
       {/* End-of-Round Summary Overlay */}
