@@ -29,3 +29,7 @@ pnpm-debug.log*
 # Local git worktrees
 .worktrees/
 
+# Netlify local link state
+.netlify/
+
+
