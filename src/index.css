@@ -1,1 +1,60 @@
 @import "tailwindcss";
+
+@keyframes tile-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-2deg); }
+  40% { transform: translateX(5px) rotate(2deg); }
+  60% { transform: translateX(-4px) rotate(-1deg); }
+  80% { transform: translateX(4px) rotate(1deg); }
+}
+
+@keyframes tile-pop {
+  0% { transform: scale(0.86); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ripple-drift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.animate-tile-shake {
+  animation: tile-shake 0.35s ease-in-out;
+}
+
+.animate-tile-pop {
+  animation: tile-pop 0.28s ease-out;
+}
+
+.pond-canvas {
+  background:
+    radial-gradient(circle at 20% 25%, rgba(167, 243, 208, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(153, 246, 228, 0.2) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.16) 0%, transparent 60%),
+    linear-gradient(155deg, #0f766e 0%, #0d9488 45%, #115e59 100%);
+  background-size: 160% 160%;
+  animation: ripple-drift 14s ease-in-out infinite;
+}
+
+.wood-frame {
+  background: linear-gradient(160deg, #b45309 0%, #92400e 45%, #78350f 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(254, 243, 199, 0.35),
+    inset 0 -4px 8px rgba(69, 26, 3, 0.65),
+    0 14px 30px rgba(0, 0, 0, 0.38);
+}
+
+.game-tile-3d {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 rgba(120, 113, 108, 0.45),
+    0 5px 8px rgba(0, 0, 0, 0.2);
+}
+
+.game-tile-solved {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    0 3px 0 rgba(5, 150, 105, 0.5),
+    0 0 12px rgba(110, 231, 183, 0.45);
+}
